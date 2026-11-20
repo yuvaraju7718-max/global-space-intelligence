@@ -461,3 +461,71 @@ export interface MLPredictionResult {
     leakageFreeVerified: boolean;
   };
 }
+
+/**
+ * Visual Analytics Studio Types
+ */
+export type StudioChartType = 
+  | 'line' 
+  | 'bar' 
+  | 'area' 
+  | 'stacked-bar' 
+  | 'scatter' 
+  | 'histogram' 
+  | 'heatmap' 
+  | 'treemap' 
+  | 'bubble' 
+  | 'boxplot';
+
+export interface StudioConfig {
+  chartType: StudioChartType;
+  dimension: 'country' | 'agency' | 'launch_site' | 'launch_vehicle' | 'year' | 'decade' | 'launch_class' | 'outcome';
+  secondaryDimension?: 'country' | 'agency' | 'launch_vehicle' | 'decade' | 'outcome' | 'launch_class';
+  metric: 'count' | 'success_rate' | 'total_mass' | 'avg_mass' | 'cumulative';
+  xAxisField?: 'year' | 'payload_mass_t' | 'apogee_km' | 'perigee_km' | 'inclination_deg';
+  yAxisField?: 'count' | 'payload_mass_t' | 'apogee_km' | 'perigee_km' | 'inclination_deg' | 'success_rate';
+  xScale?: 'linear' | 'log';
+  yScale?: 'linear' | 'log';
+  sortOrder?: 'desc' | 'asc' | 'alpha';
+  topN?: number | 'all';
+  binCount?: number;
+  colorScheme?: 'default' | 'outcome' | 'country';
+  showDataLabels?: boolean;
+  showMeanLine?: boolean;
+  stackMode?: 'count' | 'percent';
+  treemapHierarchy?: 'country-agency' | 'country-vehicle' | 'agency-vehicle';
+}
+
+export interface StudioFilterState {
+  yearRange: [number, number];
+  selectedCountry: string;
+  selectedAgency: string;
+  selectedVehicle: string;
+  selectedSite: string;
+  selectedOutcome: string;
+  selectedClass: string;
+  searchQuery: string;
+}
+
+export interface StudioSummaryStats {
+  totalLaunches: number;
+  successfulLaunches: number;
+  failedLaunches: number;
+  successRate: number;
+  countriesCount: number;
+  agenciesCount: number;
+  vehiclesCount: number;
+  sitesCount: number;
+  totalMassT: number;
+  maxMassT: number;
+  yearMin: number;
+  yearMax: number;
+}
+
+export interface StudioInsight {
+  type: 'peak' | 'dominant' | 'rate' | 'payload' | 'anomaly' | 'trend';
+  title: string;
+  description: string;
+  highlight: string;
+  sentiment?: 'positive' | 'warning' | 'neutral' | 'info';
+}

@@ -7,6 +7,7 @@ import { GlobalExplorerPage } from './pages/GlobalExplorer/GlobalExplorerPage';
 import { MissionTimelinePage } from './pages/MissionTimeline/MissionTimelinePage';
 import { CountryAnalysisPage } from './pages/CountryAnalysis/CountryAnalysisPage';
 import { MissionAnalyticsPage } from './pages/MissionAnalytics/MissionAnalyticsPage';
+import { VisualAnalyticsStudioPage } from './pages/VisualAnalyticsStudio/VisualAnalyticsStudioPage';
 import { MLIntelligencePage } from './pages/MLIntelligence/MLIntelligencePage';
 import { DatasetLabPage } from './pages/DatasetLab/DatasetLabPage';
 import { FilterState, SpaceMission, LaunchSite } from './types';
@@ -49,6 +50,8 @@ export const App: React.FC = () => {
         return { title: 'COUNTRY ANALYSIS', subtitle: 'Sovereign Space Programs & Head-to-Head Comparison' };
       case 'analytics':
         return { title: 'MISSION ANALYTICS', subtitle: 'Launch Vehicles, Orbital Destinations & Failure Taxonomy' };
+      case 'studio':
+        return { title: 'VISUAL ANALYTICS STUDIO', subtitle: 'Tableau-Style Multidimensional Workspace & Pattern Discovery' };
       case 'ml':
         return { title: 'ML INTELLIGENCE', subtitle: 'Pre-Launch Mission Outcome Prediction & Governance' };
       case 'dataset':
@@ -108,6 +111,10 @@ export const App: React.FC = () => {
 
           {activePage === 'analytics' && (
             <MissionAnalyticsPage filters={filters} />
+          )}
+
+          {activePage === 'studio' && (
+            <VisualAnalyticsStudioPage filters={filters} />
           )}
 
           {activePage === 'ml' && (

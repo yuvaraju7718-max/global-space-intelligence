@@ -11,7 +11,8 @@ import {
   ChevronRight,
   Activity,
   Radio,
-  Sparkles
+  Sparkles,
+  LineChart
 } from 'lucide-react';
 
 export type NavPageId = 
@@ -20,6 +21,7 @@ export type NavPageId =
   | 'timeline' 
   | 'country' 
   | 'analytics' 
+  | 'studio'
   | 'ml' 
   | 'dataset';
 
@@ -67,6 +69,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: 'Mission Analytics',
       subtitle: 'Vehicles, Orbits & Classes',
       icon: Layers,
+    },
+    {
+      id: 'studio' as NavPageId,
+      label: 'Visual Analytics Studio',
+      subtitle: 'Tableau-Style Explorer',
+      icon: LineChart,
+      badge: 'PRO',
     },
     {
       id: 'ml' as NavPageId,
