@@ -47,6 +47,21 @@ export const CountryAnalysisPage: React.FC<CountryAnalysisPageProps> = () => {
   // Selected mission for inspection modal
   const [selectedMission, setSelectedMission] = useState<CleanedMissionRecord | null>(null);
 
+  // Year-wise launch count visualization state
+  const [showAllDatasetYears, setShowAllDatasetYears] = useState<boolean>(true);
+  const [selectedYearForBreakdown, setSelectedYearForBreakdown] = useState<number | null>(null);
+  const [hoveredYearStat, setHoveredYearStat] = useState<{
+    year: number;
+    total: number;
+    success: number;
+    failure: number;
+  } | null>(null);
+
+  useEffect(() => {
+    setHoveredYearStat(null);
+    setSelectedYearForBreakdown(null);
+  }, [activeCountry]);
+
   // Load real dataset
   useEffect(() => {
     let isMounted = true;
@@ -81,6 +96,98 @@ export const CountryAnalysisPage: React.FC<CountryAnalysisPageProps> = () => {
   const countryProfile = useMemo(() => {
     return getCountryDeepProfile(missions, activeCountry);
   }, [missions, activeCountry]);
+
+  // Continuous year-wise launch counts for active selected country across all dataset years
+  const countryYearlyDistribution = useMemo(() => {
+    if (missions.length === 0 || !activeCountry) {
+      return {
+        years: [] as Array<{ year: number; total: number; success: number; failure: number }>,
+        minYear: 1957,
+        maxYear: 2026,
+        activeYearsCount: 0,
+        peakYear: null as { year: number; total: number } | null
+      };
+    }
+
+    let minYear = Infinity;
+    let maxYear = -Infinity;
+    const seenTags = new Set<string>();
+    const countsByYear = new Map<number, { total: number; success: number; failure: number }>();
+    const normCountry = activeCountry.toLowerCase().trim();
+
+    for (let i = 0; i < missions.length; i++) {
+      const m = missions[i];
+      const yr = m.year || (m.date ? parseInt(m.date.slice(0, 4), 10) : NaN);
+      if (isNaN(yr)) continue;
+
+      if (yr < minYear) minYear = yr;
+      if (yr > maxYear) maxYear = yr;
+
+      if (!m.launch_country || m.launch_country.toLowerCase().trim() !== normCountry) {
+        continue;
+      }
+
+      if (m.launch_tag) {
+        if (seenTags.has(m.launch_tag)) continue;
+        seenTags.add(m.launch_tag);
+      }
+
+      const entry = countsByYear.get(yr) || { total: 0, success: 0, failure: 0 };
+      entry.total += 1;
+      if (m.outcome === 'Success') entry.success += 1;
+      else if (m.outcome === 'Failure') entry.failure += 1;
+      countsByYear.set(yr, entry);
+    }
+
+    if (minYear === Infinity || maxYear === -Infinity) {
+      return {
+        years: [],
+        minYear: 1957,
+        maxYear: 2026,
+        activeYearsCount: 0,
+        peakYear: null
+      };
+    }
+
+    const years: Array<{ year: number; total: number; success: number; failure: number }> = [];
+    let peakYear: { year: number; total: number } | null = null;
+    let activeYearsCount = 0;
+
+    for (let yr = minYear; yr <= maxYear; yr++) {
+      const entry = countsByYear.get(yr) || { total: 0, success: 0, failure: 0 };
+      years.push({ year: yr, ...entry });
+      if (entry.total > 0) {
+        activeYearsCount++;
+        if (!peakYear || entry.total >= peakYear.total) {
+          peakYear = { year: yr, total: entry.total };
+        }
+      }
+    }
+
+    return { years, minYear, maxYear, activeYearsCount, peakYear };
+  }, [missions, activeCountry]);
+
+  // Selected year details & missions when a year is clicked in the year-wise chart
+  const selectedYearStat = useMemo(() => {
+    if (selectedYearForBreakdown === null) return null;
+    return countryYearlyDistribution.years.find(y => y.year === selectedYearForBreakdown) || null;
+  }, [countryYearlyDistribution, selectedYearForBreakdown]);
+
+  const selectedYearMissions = useMemo(() => {
+    if (selectedYearForBreakdown === null || !activeCountry) return [];
+    const normCountry = activeCountry.toLowerCase().trim();
+    const seenTags = new Set<string>();
+    return missions.filter(m => {
+      const yr = m.year || (m.date ? parseInt(m.date.slice(0, 4), 10) : NaN);
+      if (yr !== selectedYearForBreakdown) return false;
+      if (!m.launch_country || m.launch_country.toLowerCase().trim() !== normCountry) return false;
+      if (m.launch_tag) {
+        if (seenTags.has(m.launch_tag)) return false;
+        seenTags.add(m.launch_tag);
+      }
+      return true;
+    });
+  }, [missions, activeCountry, selectedYearForBreakdown]);
 
   // Filtered countries for selector / leaderboard
   const filteredCountryStats = useMemo(() => {
@@ -327,6 +434,198 @@ export const CountryAnalysisPage: React.FC<CountryAnalysisPageProps> = () => {
                 })()}
               </div>
             </div>
+          </div>
+
+          {/* Year-Wise Total Launch Count Breakdown (Continuous Timeline) */}
+          <div className="space-y-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <span className="text-xs font-mono font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                <Calendar className="w-3.5 h-3.5 text-[#39D5F2]" />
+                {countryProfile.country} YEAR-WISE LAUNCH COUNTS ({countryYearlyDistribution.minYear}–{countryYearlyDistribution.maxYear})
+              </span>
+
+              <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono">
+                {hoveredYearStat ? (
+                  <span className="px-2 py-0.5 rounded bg-[#39D5F2]/15 text-[#39D5F2] border border-[#39D5F2]/30 font-semibold">
+                    {hoveredYearStat.year}: {hoveredYearStat.total} {hoveredYearStat.total === 1 ? 'LAUNCH' : 'LAUNCHES'} ({hoveredYearStat.success} OK / {hoveredYearStat.failure} FAIL)
+                  </span>
+                ) : countryYearlyDistribution.peakYear ? (
+                  <span className="text-[#8798B3]">
+                    PEAK YEAR: <strong className="text-white">{countryYearlyDistribution.peakYear.year}</strong> ({countryYearlyDistribution.peakYear.total} LAUNCHES)
+                  </span>
+                ) : null}
+
+                <button
+                  type="button"
+                  onClick={() => setShowAllDatasetYears(!showAllDatasetYears)}
+                  className="px-2.5 py-0.5 rounded-lg bg-[#0A1222] border border-white/10 text-[#8798B3] hover:text-white hover:border-[#39D5F2]/40 transition"
+                >
+                  {showAllDatasetYears
+                    ? `SHOWING ALL ${countryYearlyDistribution.years.length} YEARS (CLICK FOR ACTIVE)`
+                    : `SHOWING ${countryYearlyDistribution.activeYearsCount} ACTIVE YEARS (CLICK FOR ALL)`}
+                </button>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#0A1222] border border-white/5 overflow-x-auto">
+              {(() => {
+                const displayedYears = showAllDatasetYears
+                  ? countryYearlyDistribution.years
+                  : countryYearlyDistribution.years.filter(y => y.total > 0);
+                const maxYearTotal = Math.max(...displayedYears.map(y => y.total), 1);
+
+                if (displayedYears.length === 0) {
+                  return (
+                    <div className="h-36 flex items-center justify-center text-xs font-mono text-[#8798B3]">
+                      No year-wise launch records available for {countryProfile.country}.
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="flex items-end gap-1.5 min-w-max h-48 pt-5 pb-8 px-1">
+                    {displayedYears.map(y => {
+                      const heightPercent = y.total > 0 ? Math.max((y.total / maxYearTotal) * 100, 8) : 0;
+                      const isHovered = hoveredYearStat?.year === y.year;
+                      const isSelected = selectedYearForBreakdown === y.year;
+
+                      return (
+                        <button
+                          type="button"
+                          key={y.year}
+                          onClick={() =>
+                            setSelectedYearForBreakdown(prev => (prev === y.year ? null : y.year))
+                          }
+                          onMouseEnter={() => setHoveredYearStat(y)}
+                          onMouseLeave={() => setHoveredYearStat(null)}
+                          className={`w-6 flex-shrink-0 flex flex-col items-center h-full justify-end group cursor-pointer rounded-md transition ${
+                            isSelected ? 'bg-[#39D5F2]/10 ring-1 ring-[#39D5F2]/50' : ''
+                          }`}
+                          title={`Click to view ${countryProfile.country} launches in ${y.year} (${y.total} total)`}
+                        >
+                          {/* Exact Launch Count Label */}
+                          <span
+                            className={`text-[9px] font-mono mb-1 leading-none transition ${
+                              isSelected
+                                ? 'text-white font-bold scale-110'
+                                : y.total > 0
+                                  ? isHovered
+                                    ? 'text-white font-bold scale-110'
+                                    : 'text-[#39D5F2] font-bold'
+                                  : 'text-[#8798B3]/35'
+                            }`}
+                          >
+                            {y.total}
+                          </span>
+
+                          {/* Bar Track & Column */}
+                          <div className="w-full flex-1 flex items-end justify-center">
+                            {y.total > 0 ? (
+                              <div
+                                className={`w-4 rounded-t transition-all ${
+                                  isSelected || isHovered
+                                    ? 'bg-[#39D5F2] shadow-glow-cyan brightness-125'
+                                    : 'bg-gradient-to-t from-[#39D5F2]/50 to-[#39D5F2]'
+                                }`}
+                                style={{ height: `${heightPercent}%` }}
+                              />
+                            ) : (
+                              <div
+                                className={`w-3 h-[2px] rounded-full ${
+                                  isSelected ? 'bg-[#39D5F2]' : 'bg-white/10'
+                                }`}
+                              />
+                            )}
+                          </div>
+
+                          {/* Year Label */}
+                          <span
+                            className={`text-[9px] font-mono mt-1.5 leading-none transition rotate-45 origin-top-left whitespace-nowrap ${
+                              isSelected
+                                ? 'text-[#39D5F2] font-bold'
+                                : y.total > 0
+                                  ? isHovered
+                                    ? 'text-white font-bold'
+                                    : 'text-[#EAF3FF]'
+                                  : 'text-[#8798B3]/50'
+                            }`}
+                          >
+                            {y.year}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Clicked Year Total Launches Panel (Displayed Below Chart) */}
+            {selectedYearStat ? (
+              <div className="p-4 rounded-xl bg-[#0A1222] border border-[#39D5F2]/30 space-y-3 font-mono text-xs animate-fadeIn">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-white/10">
+                  <div className="flex items-center gap-3">
+                    <span className="px-2.5 py-1 rounded-lg bg-[#39D5F2]/15 text-[#39D5F2] font-bold text-sm border border-[#39D5F2]/30">
+                      {selectedYearStat.year}
+                    </span>
+                    <div>
+                      <div className="text-white font-bold uppercase tracking-wider">
+                        {countryProfile.country} — TOTAL LAUNCHES: <span className="text-[#39D5F2] text-sm">{selectedYearStat.total}</span>
+                      </div>
+                      <div className="text-[11px] text-[#8798B3]">
+                        {selectedYearStat.total === 0
+                          ? `No space launches recorded for ${countryProfile.country} in ${selectedYearStat.year}.`
+                          : `${selectedYearStat.success} Successful · ${selectedYearStat.failure} Failed · ${((selectedYearStat.success / selectedYearStat.total) * 100).toFixed(1)}% Success Rate`}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setSelectedYearForBreakdown(null)}
+                    className="self-start sm:self-auto px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-[#8798B3] hover:text-white transition"
+                  >
+                    CLEAR SELECTION
+                  </button>
+                </div>
+
+                {selectedYearMissions.length > 0 && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {selectedYearMissions.map(m => (
+                      <button
+                        type="button"
+                        key={m.launch_tag}
+                        onClick={() => setSelectedMission(m)}
+                        className="p-2.5 rounded-lg bg-[#101B2D]/70 hover:bg-[#14233D] border border-white/5 hover:border-[#39D5F2]/30 text-left transition flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-white font-semibold truncate">
+                            {m.mission || m.flight || m.launch_vehicle}
+                          </div>
+                          <div className="text-[10px] text-[#8798B3] truncate">
+                            {m.date || m.year} · {m.launch_vehicle}
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                            m.outcome === 'Success'
+                              ? 'bg-[#10B981]/15 text-[#10B981]'
+                              : 'bg-[#F43F5E]/15 text-[#F43F5E]'
+                          }`}
+                        >
+                          {m.outcome}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="px-3 py-1.5 rounded-lg bg-[#0A1222]/60 border border-white/5 text-[10px] font-mono text-[#8798B3] flex items-center justify-between">
+                <span>CLICK ANY YEAR BAR ABOVE TO VIEW EXACT TOTAL LAUNCHES &amp; MISSION LIST BELOW</span>
+                <span>TOTAL ({countryProfile.country}): {countryProfile.total} LAUNCHES</span>
+              </div>
+            )}
           </div>
 
           {/* Dual Columns: Top Launch Vehicles & Operating Agencies */}
